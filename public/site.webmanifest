@@ -1,0 +1,23 @@
+{
+  "name": "Visit Prep by j2pro",
+  "short_name": "Visit Prep",
+  "description": "A short summary before a visit, where every sentence shows the record it came from.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f5",
+  "theme_color": "#0b141b",
+  "icons": [
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
