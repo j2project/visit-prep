@@ -1,9 +1,9 @@
 {
   "name": "visit-prep",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "A pre-visit summary where every sentence opens the record it came from.",
+  "description": "A clinic morning of pre-visit summaries, where every fact opens the health record behind it.",
   "author": "Julian Gutierrez (https://j2pro.net)",
   "license": "MIT",
   "scripts": {

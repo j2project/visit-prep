@@ -1,6 +1,52 @@
-/* Visit Prep: only what this screen needs beyond the shared system. */
-.about-list { list-style: revert; padding-inline-start: 1.25em; display: grid; gap: var(--space-1); }
+/* Visit Prep: only what this app needs beyond the shared system. */
+.about-list, .plain-list { list-style: revert; padding-inline-start: 1.25em; display: grid; gap: var(--space-1); }
+.intro { display: grid; gap: var(--space-3); max-inline-size: 62ch; }
+.intro h1 { max-inline-size: 30ch; }
+.intro p { color: var(--text-secondary); }
+.back { display: inline-flex; align-items: center; gap: 0.4em; min-block-size: var(--target); justify-self: start; color: var(--text-secondary); font-weight: 600; text-decoration: none; }
+.back:hover { color: var(--text-primary); text-decoration: underline; }
+
+/* The morning */
+.visits { display: grid; gap: var(--space-2); }
+.visit { display: grid; grid-template-columns: 6rem auto minmax(10rem, 1fr) auto auto; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-card); background: var(--surface-raised); color: inherit; text-decoration: none; transition: border-color var(--dur-fast), box-shadow var(--dur-fast); }
+.visit:hover { border-color: var(--border-structural); box-shadow: var(--shadow-lift); color: inherit; }
+.visit__time { font-weight: 600; }
+.visit__who { display: grid; min-inline-size: 0; }
+.visit__state { display: flex; flex-wrap: wrap; gap: var(--space-1); justify-content: flex-end; }
+.visit__go { color: var(--text-muted); transition: transform var(--dur-fast); }
+.visit:hover .visit__go { transform: translateX(3px); }
+@media (max-width: 52em) {
+  .visit { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .visit__time { grid-column: 2; grid-row: 1; }
+  .visit .j-tile { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
+  .visit__who { grid-column: 2; grid-row: 2; }
+  .visit__state { grid-column: 2 / -1; grid-row: 3; justify-content: flex-start; }
+  .visit__go { grid-column: 3; grid-row: 1 / span 2; }
+}
+
+/* One visit: the sentences, and beside them the source or the note */
+.waiting { max-inline-size: 32rem; min-block-size: 22rem; }
 .two { display: grid; gap: clamp(1.5rem, 3vw, 2.5rem); align-items: start; }
 @media (min-width: 64rem) { .two { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } .side { position: sticky; inset-block-start: 5.5rem; } }
-.raw { margin: 0; padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-muted); font: 0.8125rem/1.6 var(--font-mono); overflow-x: auto; }
-.inline { vertical-align: -0.2em; }
+.side .j-tabs { justify-self: start; max-inline-size: 100%; }
+.note { margin-block-end: var(--space-6); }
+@media (max-width: 40em) { .check .row { gap: var(--space-2); } .check .row .j-btn { flex: 1 1 auto; padding-inline: 0.6em; } .check .row .j-btn[data-variant='quiet'] { flex: none; } }
+@media (max-width: 26em) { .check .row .j-btn:not([data-variant='quiet']) .j-icon { display: none; } }
+.check h3 { font-size: 1rem; }
+.next { display: flex; align-items: center; gap: 0.5em; font-weight: 550; }
+.raw { margin: 0; padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-muted); font: 0.8125rem/1.6 var(--font-mono); overflow: auto; max-block-size: 20rem; }
+
+/* Always in reach: how far along, and how to finish */
+.verdict { position: sticky; inset-block-end: 0; z-index: var(--z-header); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-6); padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); border: 1px solid var(--border-decorative); border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--surface-raised); box-shadow: 0 -8px 24px var(--p-shade-1); }
+.verdict .j-progress { flex: 0 1 16rem; }
+:root:has(.verdict) { --dock-h: 5rem; }
+main:has(.verdict) { padding-block-end: 0; }
+html:has(.verdict) { scroll-padding-block-end: calc(var(--dock-h) + 1rem); }
+@media (max-width: 40em) { .verdict { margin-inline: calc(-1 * var(--gutter)); border-radius: 0; border-inline: 0; } .verdict .j-progress { flex: 1 1 7rem; } }
+/* On a phone the bar stays at the bottom of the screen, so a message above it can never cover it. */
+@media (max-width: 40em) and (min-height: 30.01em) {
+  .verdict { position: fixed; inset-inline: 0; margin-inline: 0; }
+  body:has(.verdict) .shell-foot { padding-block-end: calc(var(--space-8) + var(--dock-h)); }
+}
+@media (max-height: 30em) { .verdict { position: static; } :root:has(.verdict) { --dock-h: 0px; } }
+@media print { .verdict { position: static; } }
