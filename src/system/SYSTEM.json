@@ -1,0 +1,24 @@
+{
+  "from": "https://github.com/j2project/healthcare-ai-components",
+  "version": "1.0.0",
+  "files": {
+    "src/system/components.tsx": "ebd7622e931a5aa8",
+    "src/system/icons.tsx": "63845744de4c78c0",
+    "src/system/index.ts": "bf157a93c4210f4e",
+    "src/system/marks.ts": "6c80d253b9801134",
+    "src/system/motion.tsx": "ddb32cbddfb17d01",
+    "src/system/shell.tsx": "3d3d2a8999991ebb",
+    "src/system/system.css": "c7842f76af33d45c",
+    "src/system/tokens.css": "89b588ac0f86384f",
+    "src/system/useUndoable.ts": "bf42202c5c8430dd",
+    "src/system/fonts/inter-latin.woff2": "3100e775e8616cd2",
+    "src/system/fonts/space-grotesk-latin.woff2": "0640890476fc1198",
+    "tsconfig.json": "954fd2125ddeeb94",
+    "eslint.config.js": "f15db94b57420de1",
+    "e2e/quality.spec.ts": "572e5fa8d81afc18",
+    ".github/workflows/check.yml": "34d6a60ac1ab9b99",
+    ".gitignore": "c75fb34f2f7ce6f8",
+    ".gitattributes": "bd70ad94263b5529",
+    "LICENSE": "c1d01a5058a2c910"
+  }
+}
