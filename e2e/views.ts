@@ -5,6 +5,8 @@ export interface View { name: string; path: string; go?: (page: Page) => Promise
 export const keep = (page: Page) => page.getByRole('button', { name: /^(Right|Follow up): / });
 /** Keeps every sentence and finishes the visit. */
 export async function finish(page: Page) {
+  // Counting doesn’t wait for the page, so wait until this visit is on screen.
+  await keep(page).first().waitFor();
   while (await keep(page).count()) await keep(page).first().click();
   await page.getByRole('button', { name: 'Mark ready' }).click();
 }
