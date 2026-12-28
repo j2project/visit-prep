@@ -2,37 +2,43 @@
 
 # Visit Prep
 
-A proof of concept: a short summary before a visit, where every sentence opens the health record it came from.
+Four patients, four short summaries. Every fact opens the health record behind it, and only what the clinician checks goes in the note.
 
-**[Try it](https://j2project.github.io/visit-prep/)** · [Technical specification](docs/technical-specification.md) · [Release notes](docs/releases/0.1.0.md)
+**[Try it](https://j2project.github.io/visit-prep/)** · [Technical specification](docs/technical-specification.md) · [Design decisions](docs/design-decisions.md) · [Release notes](docs/releases/1.0.0.md)
 
-![A short summary where each sentence opens the record behind it](docs/images/source-open.png)
+![A summary with two records that disagree, beside the record that is open](docs/images/records-disagree.png)
 
 > Demonstration with made-up data. Not for clinical use.
 
 ## The problem
 
-A clinician has a few minutes to read a chart before the patient walks in. A summary helps only if it can be trusted, and a smooth paragraph hides the two things that matter most: where each fact came from, and what isn’t there.
+A clinician has a few minutes to read a chart before the patient walks in. A summary helps only if it can be trusted, and a smooth paragraph hides the things that matter most: where each fact came from, which records disagree, and what isn’t there.
 
 ## What I designed
 
-Each sentence carries a small number that opens the record behind it. When two records disagree about a dose, both are shown and nothing is chosen. When a test can’t be found, the summary says so and says where it looked.
+The summary is a list of single sentences. Each fact has a small number that opens the record behind it. When two records disagree about a dose, both are shown and nothing is chosen. When something can’t be found, that is a sentence too, and it says where the search looked. What needs a second look comes first.
 
-Only the sentences the clinician marks right go into the note.
+The clinician goes through the sentences one by one: right, follow up, reword or leave out. If they type a dose that isn’t in the records, the app points at it before they save. Their words are filed as theirs, beside what the record said, so nobody mistakes one for the other later.
+
+Every record is either behind a sentence or on a short list of records that weren’t used, with the reason. A reading the clinic marked as a mistake is on that list, and so is anything the app can’t read.
+
+![Four visits, each with a word for what needs a second look](docs/images/morning.png)
 
 ## See it in two minutes
 
-1. Open both sources behind the metformin sentence.
-2. Look at the last item, where nothing was found.
-3. Mark two sentences right, then copy the note.
+1. Open **Marisol V.** and read both records behind the metformin sentence.
+2. Open **Lena K.** The last thyroid test is real, but it was done before the dose changed.
+3. Reword a dose and change “mcg” to “mg”.
+4. Finish a visit, then copy the note.
 
 ## What this shows
 
 | Skill | Where to look |
 |---|---|
-| Traceable by design | A sentence can’t be created without a source. The type requires one |
-| Health data in its real shape | The records follow FHIR R4, the common format for exchanging health records |
-| Fast work from a shared system | One screen, made almost entirely from [the component library](https://github.com/j2project/healthcare-ai-components) |
+| Traceable by design | A fact can’t be created without a record behind it. The type requires one. See `src/domain.ts` |
+| Health data in its real shape | The records follow FHIR R4, with real LOINC and SNOMED CT codes. Stopped orders, unfinished results and records filed under someone else are handled and tested |
+| Saying what isn’t known | “Not found”, “not final” and “records disagree” are kinds of sentence, and each says what to do next |
+| Checking that means something | No “mark all right” button, and a slip in a dose is pointed out before it’s saved |
 
 ## Run it
 
@@ -47,10 +53,13 @@ npm run dev
 
 ## Limits
 
-- This is one screen with one made-up patient. It must not guide care.
+- The four patients are made up. It must not guide care.
 - Plain code writes the sentences. No AI model is running.
-- The records are simplified. Real ones hold far more, and they’re messier.
-- A clinician hasn’t reviewed it.
+- It reads allergies, medicines and five kinds of test. Everything else is listed as not used.
+- Medicines are matched by name, so a brand name and its generic look like two medicines.
+- Nothing is saved. Reloading the page clears every answer.
+- Clinicians haven’t tested or reviewed it.
+- Automated accessibility checks pass, but nobody has gone through it with a screen reader yet.
 
 ## Related work
 
