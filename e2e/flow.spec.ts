@@ -101,8 +101,11 @@ test('the whole morning ends with a recap, and starting again can be undone', as
   await page.getByRole('link', { name: 'See the whole morning' }).click();
   await expect(page.getByRole('heading', { name: 'The morning is ready' })).toBeVisible();
   await expect(page).toHaveTitle('Monday morning | Visit Prep');
+  // The drawing says the same as the list: one filled point for each visit that is ready.
+  await expect(page.locator('.sunrise [data-ready]')).toHaveCount(4);
   await button(page, 'Start the morning again').click();
   await expect(page).toHaveTitle('(4) Monday morning | Visit Prep');
+  await expect(page.locator('.sunrise [data-ready]')).toHaveCount(0);
   await news(page).getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('heading', { name: 'The morning is ready' })).toBeVisible();
 });

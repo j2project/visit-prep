@@ -1,8 +1,26 @@
 /* Visit Prep: only what this app needs beyond the shared system. */
 .about-list, .plain-list { list-style: revert; padding-inline-start: 1.25em; display: grid; gap: var(--space-1); }
-.intro { display: grid; gap: var(--space-3); max-inline-size: 62ch; }
+/* This app's own color is mint, for summaries built from the record. The tint goes behind text, the accent on drawings. */
+:root { --app-tint: var(--p-teal-tint-l); --app-accent: var(--p-teal-700); }
+[data-theme='dark'] { --app-tint: var(--p-teal-tint-d); --app-accent: var(--p-teal-400); }
+/* High contrast mode picks the text colors, so the tint has to follow. */
+@media (forced-colors: active) { :root { --app-tint: Canvas; --app-accent: CanvasText; } }
+/* The band reaches both edges of the window. A border image does that without making the page scroll sideways. */
+.intro { display: grid; gap: var(--space-3); }
+.intro { margin-block-start: calc(-1 * clamp(1.25rem, 0.9rem + 1.4vw, 2.25rem)); padding-block: clamp(1.5rem, 1rem + 2vw, 2.75rem); background: var(--app-tint); border-image: conic-gradient(var(--app-tint) 0 0) fill 0 / 0 / 0 100vw; }
 .intro h1 { max-inline-size: 30ch; }
-.intro p { color: var(--text-secondary); }
+.intro p { color: var(--text-secondary); max-inline-size: 58ch; }
+.sunrise { display: none; }
+@media (min-width: 60rem) {
+  .intro { grid-template-columns: minmax(0, 1fr) 26rem; column-gap: var(--space-8); }
+  .intro > :not(.sunrise) { grid-column: 1; }
+  .sunrise { display: block; grid-area: 1 / 2 / span 2; align-self: end; inline-size: 100%; margin-block-end: calc(-1 * clamp(1.5rem, 1rem + 2vw, 2.75rem)); }
+  .sunrise path { fill: color-mix(in srgb, var(--app-accent) 14%, transparent); stroke: var(--app-accent); stroke-width: 2; }
+  .sunrise circle { fill: var(--surface-raised); stroke: var(--app-accent); stroke-width: 3; }
+  .sunrise [data-ready] circle { fill: var(--app-accent); }
+  .sunrise text { fill: currentColor; font: 600 1rem var(--font-sans); font-variant-numeric: tabular-nums; }
+}
+@media (forced-colors: active) { .sunrise circle { fill: Canvas; } }
 .back { display: inline-flex; align-items: center; gap: 0.4em; min-block-size: var(--target); justify-self: start; color: var(--text-secondary); font-weight: 600; text-decoration: none; }
 .back:hover { color: var(--text-primary); text-decoration: underline; }
 

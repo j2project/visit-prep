@@ -37,6 +37,19 @@ function VisitRow({ v, s }: { v: VisitData; s: State }) {
 
 const COUNT = ['', 'One', 'Two', 'Three', 'Four'];
 
+/** The morning as a rising sun, with a point for each visit. A point fills in when its summary is ready. The list below says the same in words. */
+function Sunrise({ s }: { s: State }) {
+  return (
+    <svg className="sunrise" viewBox="-20 0 440 176" aria-hidden="true">
+      <path d="M40 176a160 132 0 0 1 320 0z" />
+      {VISITS.map((v, i) => {
+        const turn = Math.PI * (0.12 + (0.76 * i) / (VISITS.length - 1)), x = 200 - 160 * Math.cos(turn), y = 176 - 132 * Math.sin(turn);
+        return <g key={v.id} data-ready={Boolean(s.ready[v.id]) || undefined}><circle cx={x} cy={y} r="9" /><text x={x + (x < 200 ? -16 : 16)} y={y - 12} textAnchor={x < 200 ? 'end' : 'start'}>{v.time.replace(' AM', '')}</text></g>;
+      })}
+    </svg>
+  );
+}
+
 function Morning({ s, onRestart }: { s: State; onRestart: () => void }) {
   const ready = VISITS.filter((v) => s.ready[v.id]).length, all = ready === VISITS.length;
   const notes = VISITS.map((v) => noteParts(summaryOf(v), answersOf(s, v.id)));
@@ -47,6 +60,7 @@ function Morning({ s, onRestart }: { s: State; onRestart: () => void }) {
       <header className="intro">
         <h1>Four visits this morning. Check each summary before you walk in.</h1>
         <p>{DATE}. {all ? 'All four summaries are ready.' : ready === 0 ? 'None of the summaries are ready yet.' : `${COUNT[ready] ?? ready} of the four summaries ${ready === 1 ? 'is' : 'are'} ready.`} Every fact opens the record it came from, every gap says where the search looked, and only what you check goes in your note.</p>
+        <Sunrise s={s} />
       </header>
       {all && (
         <div className="j-card">
