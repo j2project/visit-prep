@@ -42,6 +42,10 @@ test('a visit is ready only when every sentence has an answer', async ({ page })
   await page.getByRole('link', { name: 'The whole morning' }).click();
   await expect(page.getByRole('link', { name: /Amir D/ })).toContainText('Summary ready');
   await expect(page.getByRole('link', { name: /Amir D/ })).toContainText('2 to follow up');
+  // The drawing fills this visit's point, and no other.
+  const filled = await page.locator('.sunrise [data-ready] text').allTextContents();
+  expect(filled).toHaveLength(1);
+  await expect(page.getByRole('link', { name: /Amir D/ })).toContainText(filled[0] ?? 'no time');
   await expect(page).toHaveTitle('(3) Monday morning | Visit Prep');
 });
 
