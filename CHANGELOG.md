@@ -2,6 +2,13 @@
 
 Notable changes to Visit Prep. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-28
+
+### Added
+
+- An opening band in mint, with a drawing of the morning on wide screens. A point fills in when its summary is ready.
+- Colors for the band in light, dark and high contrast mode.
+
 ## [1.0.0] - 2026-12-27
 
 The first full version.

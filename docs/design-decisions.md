@@ -16,3 +16,4 @@ Each row gives the choice, what was turned down, and what the choice gives up.
 | 10 | Calling a record wrong needs a line about what is wrong | A reason from a list | Nobody can correct a record from “wrong” alone | A little typing |
 | 11 | The way back is on each sentence | Undo in a message | A message with Undo could still be there when the next patient’s visit was open, and pressing it changed the wrong visit. A review before release caught it | Undo is offered in one place only, for clearing the whole morning |
 | 12 | An unfinished note says so in its first lines | Blocking the copy | People will copy it anyway, and then nobody can tell | The copied text is longer |
+| 13 | The morning is drawn as a rising sun with a point for each visit | A progress bar | It shows when each visit is as well as whether it’s ready | A phone has no room for it, so the list has to say the same in words |

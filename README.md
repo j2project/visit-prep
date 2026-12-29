@@ -4,7 +4,7 @@
 
 Four patients, four short summaries. Every fact opens the health record behind it, and only what the clinician checks goes in the note.
 
-**[Try it](https://j2project.github.io/visit-prep/)** · [Technical specification](docs/technical-specification.md) · [Design decisions](docs/design-decisions.md) · [Release notes](docs/releases/1.0.0.md)
+**[Try it](https://j2project.github.io/visit-prep/)** · [Technical specification](docs/technical-specification.md) · [Design decisions](docs/design-decisions.md) · [Release notes](docs/releases/1.1.0.md)
 
 ![A summary with two records that disagree, beside the record that is open](docs/images/records-disagree.png)
 

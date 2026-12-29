@@ -1,6 +1,6 @@
 # Technical specification: Visit Prep
 
-Version 1.0.0. A prototype on made-up data. Not for clinical use.
+Version 1.1.0. A prototype on made-up data. Not for clinical use.
 
 ## 1. Purpose and scope
 
@@ -32,6 +32,7 @@ Show a summary that a clinician can check sentence by sentence before a visit, w
 | V16 | Mark an unfinished note as unfinished, in its first lines | Unit and browser tests |
 | V17 | Refuse “ready” while a sentence is unchecked, and take it back when an answer changes | Unit and browser tests |
 | V18 | Meet WCAG 2.2 AA in automated checks, light and dark, from 320 to 1440 px | Browser tests with axe |
+| V19 | Fill in a visit’s point in the drawing when its summary is ready, and empty it when the morning starts again | Browser test |
 
 ## 3. How it’s built
 
