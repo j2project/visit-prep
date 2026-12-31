@@ -50,7 +50,7 @@ interface Quantity {
   comparator?: string;
 }
 interface Coded {
-  coding?: readonly { code?: string; display?: string }[];
+  coding?: readonly { system?: string; code?: string; display?: string }[];
   text?: string;
 }
 interface Ref {
@@ -166,8 +166,13 @@ export function day(iso: string | undefined): string {
 /** "On November 3, 2026" but "in November 2026". */
 const on = (iso: string | undefined) =>
   /^\d{4}(-\d{2})?$/.test(iso ?? '') ? `in ${day(iso)}` : `on ${day(iso)}`;
-const has = (c: Coded | undefined, codes: readonly string[]) =>
-  Boolean(c?.coding?.some((x) => x.code !== undefined && codes.includes(x.code)));
+const LOINC = 'http://loinc.org',
+  SNOMED = 'http://snomed.info/sct';
+/** A code means something only with the list it comes from. A clinic's own list can use the same numbers. */
+const has = (c: Coded | undefined, codes: readonly string[], system = LOINC) =>
+  Boolean(
+    c?.coding?.some((x) => x.system === system && x.code !== undefined && codes.includes(x.code)),
+  );
 const nameOf = (c: Coded | undefined) => (c?.text ?? c?.coding?.[0]?.display ?? '').trim();
 const newest = <T>(all: readonly T[], at: (x: T) => string | undefined) =>
   [...all].sort((a, b) => (at(b) ?? '').localeCompare(at(a) ?? ''));
@@ -179,8 +184,13 @@ const SIGN: Readonly<Record<string, string>> = {
   '>': 'over ',
   '>=': 'at least ',
 };
-const amount = (q: Quantity, unit = true) =>
-  `${q.comparator ? (SIGN[q.comparator] ?? `${q.comparator} `) : ''}${q.value}${unit && q.unit ? `${q.unit === '%' ? '' : ' '}${q.unit}` : ''}`;
+const unitOf = (q: Quantity) => (q.unit ?? q.code ?? '').trim();
+/** A unit can be left out of a sentence where everyone knows it. A missing one is always said. */
+const amount = (q: Quantity, unit = true) => {
+  const u = unitOf(q);
+  const behind = !u ? ' (unit not recorded)' : unit ? `${u === '%' ? '' : ' '}${u}` : '';
+  return `${q.comparator ? (SIGN[q.comparator] ?? `${q.comparator} `) : ''}${q.value}${behind}`;
+};
 const titleOf = (r: Resource) =>
   nameOf((r as Observation).code) ||
   ({
@@ -200,7 +210,7 @@ const PRESSURE_SIGN: Readonly<Record<string, string>> = {
 };
 /** The record's own unit. The ways of writing millimeters of mercury become one. */
 function pressureUnit(q: Quantity) {
-  const unit = (q.unit ?? q.code ?? '').trim();
+  const unit = unitOf(q);
   return /^mm ?(\[hg\]|hg)$/i.test(unit) ? 'mmHg' : unit;
 }
 /** The top and bottom numbers are found by code, because records don't promise an order. */
@@ -291,17 +301,21 @@ function unusable(r: Resource, patient: string): string | null {
         ? null
         : 'It isn’t a finished order';
     }
-    case 'MedicationStatement':
+    case 'MedicationStatement': {
       if (!medicineName(r)) return 'It doesn’t name the medicine';
+      const from = (r as Medicine).informationSource?.reference ?? '';
+      if (/(^|\/)Patient\//.test(from) && from !== patient && !from.endsWith(`/${patient}`))
+        return 'It names a different patient as its source';
       return status === 'active' || status === 'stopped' || status === 'not-taken'
         ? null
         : 'It doesn’t say whether the patient takes it now';
+    }
     case 'AllergyIntolerance': {
       const a = r as Allergy,
         clinical = statusOf(a.clinicalStatus);
       if (statusOf(a.verificationStatus) === 'refuted') return 'The clinic ruled this out';
       if (clinical === 'inactive' || clinical === 'resolved') return `It’s marked as ${clinical}`;
-      return nameOf(a.code) || has(a.code, Object.keys(NONE_KNOWN))
+      return nameOf(a.code) || has(a.code, Object.keys(NONE_KNOWN), SNOMED)
         ? null
         : 'It doesn’t say what the allergy is';
     }
@@ -393,7 +407,10 @@ function aboutTest(t: Test, observations: readonly Observation[], searched: stri
     low = last.referenceRange?.[0]?.low?.value,
     high = last.referenceRange?.[0]?.high?.value;
   const range =
-    now || comparator || (low === undefined && high === undefined)
+    now ||
+    comparator ||
+    !unitOf(last.valueQuantity ?? {}) ||
+    (low === undefined && high === undefined)
       ? ''
       : `, ${high !== undefined && value > high ? 'above' : low !== undefined && value < low ? 'below' : 'inside'} the lab’s range of ${low === undefined ? `up to ${high}` : high === undefined ? `${low} or more` : `${low} to ${high}`}`;
   out.push({
@@ -592,7 +609,7 @@ function aboutMedicine(
 
 function aboutAllergies(all: readonly Allergy[], searched: string, unread: boolean): Sentence[] {
   const saysNone = (a: Allergy) => {
-    const code = Object.keys(NONE_KNOWN).find((c) => has(a.code, [c]));
+    const code = Object.keys(NONE_KNOWN).find((c) => has(a.code, [c], SNOMED));
     if (code) return NONE_KNOWN[code];
     const [written, drug, d] = NONE_WRITTEN.exec(nameOf(a.code)) ?? [];
     return written && (drug || d ? DRUGS_ONLY : 'no known allergies');

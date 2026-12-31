@@ -4,7 +4,9 @@ import type { Resource, Sentence, Test } from '../src/domain';
 
 /* Small charts for cases the made-up morning doesn't have. */
 const subject = { reference: 'Patient/x' };
-const coded = (code: string) => ({ coding: [{ code }] });
+const coded = (code: string) => ({
+  coding: [{ system: /^\d{6,}$/.test(code) ? 'http://snomed.info/sct' : 'http://loinc.org', code }],
+});
 const build = (records: readonly Resource[], lookFor: readonly Test[] = []) =>
   buildSummary(records, lookFor, 'Patient/x');
 const pressure = (id: string, top: number, bottom: number, on: string): Resource => ({

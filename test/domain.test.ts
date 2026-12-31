@@ -46,7 +46,11 @@ const changed = (id: string, record: string, change: object) =>
 
 /* Small charts for the cases the made-up morning doesn't have. */
 const subject = { reference: 'Patient/x' },
-  coded = (code: string) => ({ coding: [{ code }] });
+  coded = (code: string) => ({
+    coding: [
+      { system: /^\d{6,}$/.test(code) ? 'http://snomed.info/sct' : 'http://loinc.org', code },
+    ],
+  });
 const build = (records: readonly Resource[], lookFor: readonly Test[] = []) =>
   buildSummary(records, lookFor, 'Patient/x');
 const order = (
@@ -338,7 +342,7 @@ describe('medicines', () => {
       expect(x?.sources[0]?.title).toBe('Source not stated');
     }
     expect(said(undefined, 'not-taken')?.text).toContain('source not stated, says aspirin is not');
-    expect(said({ reference: 'Patient/1' })?.sources[0]?.title).toBe('What the patient reports');
+    expect(said({ reference: 'Patient/x' })?.sources[0]?.title).toBe('What the patient reports');
     expect(said({ reference: 'PractitionerRole/1' })?.text).toContain('a clinician reported');
   });
   it('asks when the patient isn’t taking what was ordered', () => {
@@ -601,7 +605,7 @@ describe('a blood pressure in the units the record gives', () => {
   const read = (...records: Resource[]) => build(records, ['bp']);
   const said = (...records: Resource[]) => {
     const x = sentence(read(...records), 'bp');
-    return [x.text, x.sources[0]?.detail];
+    return [x.text, x.sources[0].detail];
   };
 
   it('shows mmHg as before, however the unit is written', () => {
@@ -643,11 +647,13 @@ describe('a blood pressure in the units the record gives', () => {
 });
 
 describe('saying how much was searched', () => {
-  const searched = (...more: Resource[]) =>
-    sentence(
+  const searched = (...more: Resource[]) => {
+    const x = sentence(
       build([report('b', 'Aspirin', '81 mg once a day', '2026-02-01'), ...more], ['a1c']),
       'a1c',
-    ).searched;
+    );
+    return x.kind === 'missing' ? x.searched : '';
+  };
   const note = { resourceType: 'DocumentReference', id: 'n', status: 'current', subject };
   it('says all when every record could be used', () =>
     expect(searched()).toContain('Looked through the 1 record from this clinic.'));
@@ -656,5 +662,66 @@ describe('saying how much was searched', () => {
       'Looked through 1 of 2 records from this clinic. Notes weren’t searched.',
     );
     expect(searched({ ...note, resourceType: 'Immunization' })).not.toContain('Notes');
+  });
+});
+
+describe('a report that names another patient as its source', () => {
+  const from = (reference: string) =>
+    build([
+      report('b', 'Aspirin', '81 mg once a day', '2026-02-01', {
+        informationSource: { reference },
+      }),
+    ]);
+  it('isn’t used, and says why', () => {
+    const s = from('Patient/someone-else');
+    expect(s.sentences.some((x) => x.id === 'medicine-aspirin')).toBe(false);
+    expect(s.unused.map((u) => u.why)).toEqual(['It names a different patient as its source']);
+  });
+  it('is used when it names this patient, also by a full address', () => {
+    for (const reference of ['Patient/x', 'https://records.example/fhir/Patient/x'])
+      expect(sentence(from(reference), 'medicine-aspirin').text).toContain('the patient reported');
+  });
+});
+
+describe('a result with no unit', () => {
+  const range = { referenceRange: [{ low: { value: 4 }, high: { value: 6 } }] };
+  const said = (code: string, test: Test, value: object) =>
+    sentence(build([result('r', code, value, '2026-02-01', range)], [test]), test);
+  it('says the unit is missing, and doesn’t compare it with a range', () => {
+    for (const [code, test] of [
+      ['4548-4', 'a1c'],
+      ['98979-8', 'kidney'],
+    ] as const) {
+      const x = said(code, test, { value: 7.2 });
+      expect(x.text).toContain('7.2 (unit not recorded) on February 1, 2026.');
+      expect(x.text).not.toContain('range');
+      expect(x.sources[0].detail).toContain('7.2 (unit not recorded),');
+    }
+  });
+  it('takes the unit from the code when that is all there is', () =>
+    expect(said('4548-4', 'a1c', { value: 7.2, code: '%' }).text).toContain('was 7.2% on'));
+});
+
+describe('a code from a clinic’s own list', () => {
+  const own = (code: string, system?: string) => ({
+    coding: [{ ...(system ? { system } : {}), code }],
+  });
+  it('doesn’t pass for the standard test', () => {
+    for (const code of [own('4548-4', 'http://clinic.example/codes'), own('4548-4')]) {
+      const s = build(
+        [result('r', '4548-4', { value: 7, unit: '%' }, '2026-02-01', { code })],
+        ['a1c'],
+      );
+      expect(sentence(s, 'a1c').kind).toBe('missing');
+      expect(s.unused.map((u) => u.why)).toEqual(['It isn’t one of the tests this summary reads']);
+    }
+  });
+  it('doesn’t pass for “no known allergies”', () => {
+    const s = build([
+      allergy('a', 'Kiwi', {
+        code: { ...own('716186003', 'http://clinic.example/codes'), text: 'Kiwi' },
+      }),
+    ]);
+    expect(sentence(s, 'allergy-a').text).toContain('Allergy on file: kiwi');
   });
 });
