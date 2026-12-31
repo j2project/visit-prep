@@ -5,6 +5,7 @@ package-lock.json
 
 # Copied from healthcare-ai-components and formatted there
 src/system
+.prettierrc.json
 e2e/quality.spec.ts
 eslint.config.js
 tsconfig.json
