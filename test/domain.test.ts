@@ -725,3 +725,40 @@ describe('a code from a clinic’s own list', () => {
     expect(sentence(s, 'allergy-a').text).toContain('Allergy on file: kiwi');
   });
 });
+
+describe('a lab range written in another unit', () => {
+  const read = (value: object, low: object, high?: object) =>
+    sentence(
+      build(
+        [
+          result('r', '2823-3', value, '2026-02-01', {
+            referenceRange: [{ low, ...(high ? { high } : {}) }],
+          }),
+        ],
+        ['potassium'],
+      ),
+      'potassium',
+    );
+  const value = { value: 4.4, unit: 'mmol/L', code: 'mmol/L' };
+  it('isn’t compared, and says which unit the range is in', () => {
+    for (const [low, high] of [
+      [
+        { value: 13.7, unit: 'mg/dL' },
+        { value: 20.7, unit: 'mg/dL' },
+      ],
+      [
+        { value: 3.5, unit: 'mmol/L' },
+        { value: 20.7, unit: 'mg/dL' },
+      ],
+    ] as const) {
+      const x = read(value, low, high);
+      expect(x.text).toContain('not compared with the lab’s range, which is in mg/dL');
+      expect(x.text).not.toMatch(/above|below|inside/);
+      expect(x.sources[0].detail).toContain('which is in mg/dL');
+    }
+  });
+  it('is compared when the units match, or the range names none', () => {
+    expect(read(value, { value: 3.5, code: 'mmol/L' }).text).toContain('inside the lab’s range');
+    expect(read(value, { value: 5 }).text).toContain('below the lab’s range');
+  });
+});

@@ -406,13 +406,18 @@ function aboutTest(t: Test, observations: readonly Observation[], searched: stri
   const { value = 0, comparator } = last.valueQuantity ?? {},
     low = last.referenceRange?.[0]?.low?.value,
     high = last.referenceRange?.[0]?.high?.value;
+  // Two numbers in different units can’t be compared. A range that names no unit is read in the result’s.
+  const value_ = last.valueQuantity ?? {},
+    names = (q: Quantity) => [q.unit, q.code].flatMap((u) => (u ? [u.trim()] : []));
+  const other = [last.referenceRange?.[0]?.low, last.referenceRange?.[0]?.high].find(
+    (q) => q && names(q).length > 0 && !names(q).some((u) => names(value_).includes(u)),
+  );
   const range =
-    now ||
-    comparator ||
-    !unitOf(last.valueQuantity ?? {}) ||
-    (low === undefined && high === undefined)
+    now || comparator || !unitOf(value_) || (low === undefined && high === undefined)
       ? ''
-      : `, ${high !== undefined && value > high ? 'above' : low !== undefined && value < low ? 'below' : 'inside'} the lab’s range of ${low === undefined ? `up to ${high}` : high === undefined ? `${low} or more` : `${low} to ${high}`}`;
+      : other
+        ? `, not compared with the lab’s range, which is in ${unitOf(other)}`
+        : `, ${high !== undefined && value > high ? 'above' : low !== undefined && value < low ? 'below' : 'inside'} the lab’s range of ${low === undefined ? `up to ${high}` : high === undefined ? `${low} or more` : `${low} to ${high}`}`;
   out.push({
     id: t,
     about: T.title,
