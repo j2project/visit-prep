@@ -203,6 +203,7 @@ const medicineName = (m: Medicine) =>
     .trim();
 const doseOf = (m: Medicine) =>
   list((m.dosageInstruction ?? m.dosage ?? []).map((x) => x.text?.trim() ?? '').filter(Boolean));
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** "1000 mg twice daily" and "1,000 mg twice a day" are the same dose. */
 const plain = (dose: string) =>
   dose
@@ -214,8 +215,8 @@ const plain = (dose: string) =>
 
 /** Records nobody should rely on, and the reason. Shown to the reader, never dropped in silence. */
 function unusable(r: Resource, patient: string): string | null {
-  const status = r['status'],
-    who = ((r['subject'] ?? r['patient']) as Ref | undefined)?.reference;
+  const status = r.status,
+    who = ((r.subject ?? r.patient) as Ref | undefined)?.reference;
   if (who !== patient) return 'It isn’t filed under this patient';
   if (
     status === 'entered-in-error' ||
@@ -252,7 +253,7 @@ function unusable(r: Resource, patient: string): string | null {
         : 'It isn’t a finished order';
     }
     case 'MedicationStatement':
-      if (!medicineName(r as Medicine)) return 'It doesn’t name the medicine';
+      if (!medicineName(r)) return 'It doesn’t name the medicine';
       return status === 'active' || status === 'stopped' || status === 'not-taken'
         ? null
         : 'It doesn’t say whether the patient takes it now';
@@ -278,7 +279,7 @@ function aboutTest(t: Test, observations: readonly Observation[], searched: stri
       observations.filter((o) => has(o.code, T.codes)),
       (o) => o.effectiveDateTime,
     );
-  const done = all.filter((o) => o['status'] !== 'preliminary'),
+  const done = all.filter((o) => o.status !== 'preliminary'),
     [last, before] = done,
     [first] = all;
   const out: Sentence[] = [];
@@ -291,7 +292,7 @@ function aboutTest(t: Test, observations: readonly Observation[], searched: stri
   });
 
   // A newer result that isn't final is news. It must not hide behind the older one, or behind "not found".
-  if (first && first['status'] === 'preliminary')
+  if (first?.status === 'preliminary')
     out.push({
       id: `${t}-pending`,
       about: T.title,
@@ -365,7 +366,7 @@ function voiceOf(m: Medicine, name: string): Voice {
   const dose = doseOf(m),
     order = m.resourceType === 'MedicationRequest',
     at = order ? m.authoredOn : m.dateAsserted,
-    status = m['status'];
+    status = m.status;
   const who = m.informationSource?.reference?.startsWith('RelatedPerson')
     ? 'someone close to the patient'
     : m.informationSource?.reference?.startsWith('Practitioner')
@@ -414,7 +415,7 @@ function voiceOf(m: Medicine, name: string): Voice {
     };
   }
   const when = on(at),
-    start = when[0]?.toUpperCase() + when.slice(1);
+    start = capital(when);
   if (status !== 'active')
     return {
       line: `${start} ${who} reported not taking ${name}.`,
@@ -447,19 +448,19 @@ function aboutMedicine(
       mine.filter((m) => m.resourceType === 'MedicationStatement'),
       (m) => m.dateAsserted,
     );
-  const live = orders.filter((o) => o['status'] === 'active' || o['status'] === 'on-hold'),
+  const live = orders.filter((o) => o.status === 'active' || o.status === 'on-hold'),
     ended = orders.filter((o) => !live.includes(o));
   // An ended order matters when the patient still reports taking the medicine and no other order explains it.
   const spoken = [
     ...live,
-    ...(live.length === 0 && ended[0] && report?.['status'] === 'active' ? [ended[0]] : []),
+    ...(live.length === 0 && ended[0] && report?.status === 'active' ? [ended[0]] : []),
     ...(report ? [report] : []),
   ];
   const voices = spoken.map((m) => voiceOf(m, name)),
     [first, second, ...rest] = voices;
   if (!first) return [];
   const id = `medicine-${name.replace(/\W+/g, '-')}`,
-    about = name[0]?.toUpperCase() + name.slice(1),
+    about = capital(name),
     out: Sentence[] = [];
   const agree = voices.every(
     (v) => v.dose !== null && v.dose !== '' && plain(v.dose) === plain(first.dose ?? ''),
@@ -637,7 +638,7 @@ export function buildSummary(
       ? lookFor.some((t) => has((r as Observation).code, TESTS[t].codes))
         ? 'There’s a newer one'
         : 'It wasn’t looked for in this kind of visit'
-      : r['status'] === 'active'
+      : r.status === 'active'
         ? 'There’s a newer one'
         : 'The order is no longer active');
   return {
