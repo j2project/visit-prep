@@ -39,6 +39,19 @@ test('only checked sentences reach the note, and each kind has its place', async
   expect(copied).toContain('NOT FINISHED. Still unchecked: Allergies and Kidney function.');
 });
 
+test('without a clipboard, the page says that nothing was copied', async ({ page }) => {
+  // The way a browser behaves on a page without https.
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }),
+  );
+  await page.setViewportSize(desktop);
+  await page.goto('/#/visit/marisol');
+  await button(page, /^Right: The last A1c/).click();
+  await openNote(page);
+  await button(page, 'Copy note').click();
+  await expect(news(page)).toContainText('copy it by hand');
+});
+
 test('a visit is ready only when every sentence has an answer', async ({ page }) => {
   await page.goto('/#/visit/amir');
   await expect(button(page, 'Mark ready')).toHaveAttribute('aria-disabled', 'true');

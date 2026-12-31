@@ -74,6 +74,7 @@ interface Medicine extends Resource {
 }
 interface Allergy extends Resource {
   code?: Coded;
+  category?: readonly string[];
   clinicalStatus?: Coded;
   verificationStatus?: Coded;
   criticality?: string;
@@ -135,10 +136,15 @@ const RECHECK: readonly { medicine: string; test: Test; name: string }[] = [
   { medicine: 'levothyroxine', test: 'tsh', name: 'thyroid test (TSH)' },
 ];
 /** SNOMED CT codes that record an answer, "none known", and not a gap. */
+const DRUGS_ONLY = 'no known drug allergies';
 const NONE_KNOWN: Readonly<Record<string, string>> = {
   '716186003': 'no known allergies',
-  '409137002': 'no known drug allergies',
+  '409137002': DRUGS_ONLY,
 };
+
+/** The same answers, when a clinic wrote them as text without a code. */
+const NONE_WRITTEN =
+  /^(?:(?:no known|nil known) (drug |medication |medicine )?allerg(?:y|ies)|nk(d)?a)\.?$/i;
 
 /* ---------- Reading single values ---------- */
 
@@ -195,9 +201,13 @@ function pressure(o: Observation) {
     ? null
     : { top, bottom, show: `${top} over ${bottom}` };
 }
-/** The same medicine can be written with its strength or form behind the name. */
+/** The same medicine can be written with its strength or form behind the name. A number inside a word belongs to it: B12 isn’t B6. */
 const medicineName = (m: Medicine) =>
-  (/^[^\d,(]+/.exec(nameOf(m.medicationCodeableConcept))?.[0] ?? '')
+  (
+    /^(?!\d+(?:[.,]\d+)?(?:\s|mg|mcg|ml|g\b))(?:[^\s,(]|\s(?!\s*\d))+/.exec(
+      nameOf(m.medicationCodeableConcept),
+    )?.[0] ?? ''
+  )
     .toLowerCase()
     .replace(/\b(tablets?|capsules?|oral)\b/g, '')
     .trim();
@@ -209,6 +219,7 @@ const plain = (dose: string) =>
   dose
     .toLowerCase()
     .replace(/(\d),(?=\d{3})/g, '$1')
+    .replace(/(\d)(?=(?:mcg|mg|g|ml|units?|mmol\/l|miu\/l)\b)/g, '$1 ')
     .replace(/\bdaily\b/g, 'a day')
     .replace(/\bone time\b/g, 'once')
     .replace(/\s+/g, ' ');
@@ -318,7 +329,8 @@ function aboutTest(t: Test, observations: readonly Observation[], searched: stri
   const now = t === 'bp' ? pressure(last) : null,
     was = now && before ? pressure(before) : null;
   if (now && before && was) {
-    const sameDay = day(last.effectiveDateTime) === day(before.effectiveDateTime);
+    const today = done.filter((o) => day(o.effectiveDateTime) === day(last.effectiveDateTime)),
+      sameDay = today.length > 1;
     // "Up" and "down" are only said when both numbers moved that way, or one did and the other stayed.
     const a = Math.sign(now.top - was.top),
       b = Math.sign(now.bottom - was.bottom);
@@ -329,9 +341,13 @@ function aboutTest(t: Test, observations: readonly Observation[], searched: stri
       about: T.title,
       kind: 'fact',
       text: sameDay
-        ? `Blood pressure was measured twice ${on(last.effectiveDateTime)}: ${now.show} and ${was.show}.`
+        ? `Blood pressure was measured ${today.length === 2 ? 'twice' : `${today.length} times`} ${on(last.effectiveDateTime)}: ${list(today.map((o) => show(o)))}.`
         : `${T.say} was ${now.show} ${on(last.effectiveDateTime)}, ${move} ${was.show} ${on(before.effectiveDateTime)}.`,
-      sources: [source(last), source(before)],
+      sources: [
+        source(last),
+        source(before),
+        ...(sameDay ? today.slice(2).map((o) => source(o)) : []),
+      ],
     });
     return out;
   }
@@ -534,7 +550,12 @@ function aboutMedicine(
 }
 
 function aboutAllergies(all: readonly Allergy[], searched: string, unread: boolean): Sentence[] {
-  const saysNone = (a: Allergy) => Object.keys(NONE_KNOWN).find((c) => has(a.code, [c]));
+  const saysNone = (a: Allergy) => {
+    const code = Object.keys(NONE_KNOWN).find((c) => has(a.code, [c]));
+    if (code) return NONE_KNOWN[code];
+    const [written, drug, d] = NONE_WRITTEN.exec(nameOf(a.code)) ?? [];
+    return written && (drug || d ? DRUGS_ONLY : 'no known allergies');
+  };
   const known = all.filter((a) => !saysNone(a)),
     [none] = newest(all.filter(saysNone), (a) => a.recordedDate);
   const say = (a: Allergy) => {
@@ -551,10 +572,20 @@ function aboutAllergies(all: readonly Allergy[], searched: string, unread: boole
     detail: text,
   });
   const noneText =
-    none &&
-    `${on(none.recordedDate)[0]?.toUpperCase()}${on(none.recordedDate).slice(1)} the chart recorded ${NONE_KNOWN[saysNone(none) ?? '']}.`;
+    none && `${capital(on(none.recordedDate))} the chart recorded ${saysNone(none)}.`;
+  // “No known drug allergies” says nothing about peanuts. Without a category in the record, a person has to look.
+  const isDrug = (a: Allergy) =>
+    !a.category?.length || a.category.some((c) => c === 'medication' || c === 'biologic');
+  const against = none && saysNone(none) === DRUGS_ONLY ? known.filter(isDrug) : known;
   const [first, ...rest] = known;
-  if (first && none && noneText)
+  const noneFact = (source_: Source, text: string): Sentence => ({
+    id: 'allergy',
+    about: 'Allergies',
+    kind: 'fact',
+    text,
+    sources: [source_],
+  });
+  if (first && none && noneText && against.length > 0)
     return [
       {
         id: 'allergy',
@@ -569,23 +600,16 @@ function aboutAllergies(all: readonly Allergy[], searched: string, unread: boole
         ask: 'Ask about allergies, and correct the chart.',
       },
     ];
-  if (first)
-    return known.map((a) => ({
-      id: `allergy-${a.id}`,
-      about: 'Allergies',
-      kind: 'fact',
-      text: say(a),
-      sources: [source(a, say(a))],
-    }));
-  if (none && noneText)
+  if (first || (none && noneText))
     return [
-      {
-        id: 'allergy',
+      ...known.map((a): Sentence => ({
+        id: `allergy-${a.id}`,
         about: 'Allergies',
         kind: 'fact',
-        text: noneText,
-        sources: [source(none, noneText)],
-      },
+        text: say(a),
+        sources: [source(a, say(a))],
+      })),
+      ...(none && noneText ? [noneFact(source(none, noneText), noneText)] : []),
     ];
   return [
     {
@@ -638,9 +662,9 @@ export function buildSummary(
       ? lookFor.some((t) => has((r as Observation).code, TESTS[t].codes))
         ? 'There’s a newer one'
         : 'It wasn’t looked for in this kind of visit'
-      : r.status === 'active'
-        ? 'There’s a newer one'
-        : 'The order is no longer active');
+      : r.resourceType === 'MedicationRequest' && r.status !== 'active'
+        ? 'The order is no longer active'
+        : 'There’s a newer one');
   return {
     sentences,
     used: cited.size,
@@ -721,6 +745,8 @@ const PARTS =
   /\d+(?:\.\d+)? over \d+(?:\.\d+)?|\d+(?:\.\d+)?(?:\s*(?:mcg|mg|g|ml|units?|mmol\/l|miu\/l|%))?|\b(?:once|twice|(?:two|three|four|\d) times) a (?:day|week)\b|\bevery \w+ hours?\b/gi;
 const parts = (t: string) =>
   plain(t.replace(DATES, ' '))
+    // “142/88” is how most people write a blood pressure. A date such as 11/03/2026 isn’t one.
+    .replace(/(?<![\d/])(\d{2,3})\/(\d{2,3})(?![\d/])/g, '$1 over $2')
     .match(PARTS)
     ?.map((p) => p.trim()) ?? [];
 /** Amounts, units and "how often" that no record behind the sentence contains. A slip in a dose looks just like a dose. */
