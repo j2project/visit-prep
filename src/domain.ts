@@ -383,18 +383,18 @@ function voiceOf(m: Medicine, name: string): Voice {
     order = m.resourceType === 'MedicationRequest',
     at = order ? m.authoredOn : m.dateAsserted,
     status = m.status;
-  const who = m.informationSource?.reference?.startsWith('RelatedPerson')
+  // Only the record can say who said it. When it doesn't, nobody gets the words put in their mouth.
+  const from = m.informationSource?.reference ?? '';
+  const who = from.startsWith('RelatedPerson')
     ? 'someone close to the patient'
-    : m.informationSource?.reference?.startsWith('Practitioner')
+    : from.startsWith('Practitioner')
       ? 'a clinician'
-      : 'the patient';
+      : /(^|\/)Patient\//.test(from)
+        ? 'the patient'
+        : null;
   const src = (words: string): Source => ({
     id: m.id,
-    title: order
-      ? 'Medicine order'
-      : who === 'the patient'
-        ? 'What the patient reports'
-        : `What ${who} reports`,
+    title: order ? 'Medicine order' : who ? `What ${who} reports` : 'Source not stated',
     detail: `${nameOf(m.medicationCodeableConcept)} ${dose || 'with no dose written'}, ${words} ${day(at)}`,
   });
   if (order) {
@@ -434,14 +434,18 @@ function voiceOf(m: Medicine, name: string): Voice {
     start = capital(when);
   if (status !== 'active')
     return {
-      line: `${start} ${who} reported not taking ${name}.`,
+      line: who
+        ? `${start} ${who} reported not taking ${name}.`
+        : `A report dated ${day(at)}, source not stated, says ${name} is not being taken.`,
       dose: null,
       src: { ...src('reported'), detail: `Not taking ${name}, reported ${day(at)}` },
       from: 'report',
       at,
     };
   return {
-    line: `${start} ${who} reported taking ${name} ${dose || 'with no dose given'}.`,
+    line: who
+      ? `${start} ${who} reported taking ${name} ${dose || 'with no dose given'}.`
+      : `A report dated ${day(at)}, source not stated, lists ${name} ${dose || 'with no dose given'}.`,
     dose,
     src: src('reported'),
     from: 'report',

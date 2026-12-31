@@ -77,6 +77,7 @@ const report = (
   id,
   status: 'active',
   subject,
+  informationSource: subject,
   medicationCodeableConcept: { text: name },
   ...(dose ? { dosage: [{ text: dose }] } : {}),
   dateAsserted: on,
@@ -321,6 +322,24 @@ describe('medicines', () => {
         'Aspirin',
       )[0]?.text,
     ).toContain('someone close to the patient reported');
+  });
+  it('never guesses who said it', () => {
+    const said = (informationSource: { reference: string } | undefined, status = 'active') =>
+      about(
+        build([
+          report('b', 'Aspirin', '81 mg once a day', '2026-02-01', { informationSource, status }),
+        ]),
+        'Aspirin',
+      )[0];
+    for (const source of [undefined, { reference: 'Organization/1' }]) {
+      const x = said(source);
+      expect(x?.text).toContain('source not stated, lists aspirin 81 mg once a day');
+      expect(x?.text).not.toContain('patient reported');
+      expect(x?.sources[0]?.title).toBe('Source not stated');
+    }
+    expect(said(undefined, 'not-taken')?.text).toContain('source not stated, says aspirin is not');
+    expect(said({ reference: 'Patient/1' })?.sources[0]?.title).toBe('What the patient reports');
+    expect(said({ reference: 'PractitionerRole/1' })?.text).toContain('a clinician reported');
   });
   it('asks when the patient isn’t taking what was ordered', () => {
     const [x] = about(

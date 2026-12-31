@@ -2,6 +2,12 @@
 
 Notable changes to Visit Prep. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- A medicine report that doesn’t say who it came from is now labeled “Source not stated”. It was shown as what the patient reports.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added
