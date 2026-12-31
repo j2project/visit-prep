@@ -15,8 +15,8 @@ const pressure = (id: string, top: number, bottom: number, on: string): Resource
   code: coded('85354-9'),
   effectiveDateTime: on,
   component: [
-    { code: coded('8480-6'), valueQuantity: { value: top } },
-    { code: coded('8462-4'), valueQuantity: { value: bottom } },
+    { code: coded('8480-6'), valueQuantity: { value: top, unit: 'mmHg' } },
+    { code: coded('8462-4'), valueQuantity: { value: bottom, unit: 'mmHg' } },
   ],
 });
 const medicine = (

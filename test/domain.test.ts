@@ -577,3 +577,84 @@ describe('the note', () => {
       58, 59, 58,
     ]));
 });
+
+describe('a blood pressure in the units the record gives', () => {
+  const bp = (
+    id: string,
+    on: string,
+    top: object,
+    bottom: object = top,
+    more: object = {},
+  ): Resource => ({
+    resourceType: 'Observation',
+    id,
+    status: 'final',
+    subject,
+    code: { ...coded('85354-9'), text: 'Blood pressure' },
+    effectiveDateTime: on,
+    component: [
+      { code: coded('8480-6'), valueQuantity: { value: 16, ...top } },
+      { code: coded('8462-4'), valueQuantity: { value: 10, ...bottom } },
+    ],
+    ...more,
+  });
+  const read = (...records: Resource[]) => build(records, ['bp']);
+  const said = (...records: Resource[]) => {
+    const x = sentence(read(...records), 'bp');
+    return [x.text, x.sources[0]?.detail];
+  };
+
+  it('shows mmHg as before, however the unit is written', () => {
+    for (const unit of [{ unit: 'mmHg' }, { unit: 'mm[Hg]' }, { code: 'mm[Hg]' }])
+      expect(said(bp('a', '2026-02-01', unit))).toEqual([
+        'Blood pressure was 16 over 10 on February 1, 2026.',
+        '16 over 10 mmHg, measured February 1, 2026',
+      ]);
+  });
+  it('never calls another unit mmHg', () =>
+    expect(said(bp('a', '2026-02-01', { unit: 'kPa' }))).toEqual([
+      'Blood pressure was 16 over 10 kPa on February 1, 2026.',
+      '16 over 10 kPa, measured February 1, 2026',
+    ]));
+  it('says when no unit was recorded', () =>
+    expect(said(bp('a', '2026-02-01', {}))).toEqual([
+      'Blood pressure was 16 over 10 (unit not recorded) on February 1, 2026.',
+      '16 over 10 (unit not recorded), measured February 1, 2026',
+    ]));
+  it('lists a record whose two numbers have different units', () => {
+    const s = read(bp('a', '2026-02-01', { unit: 'kPa' }, { unit: 'mmHg' }));
+    expect(sentence(s, 'bp').kind).toBe('missing');
+    expect(s.unused).toEqual([
+      { id: 'a', title: 'Blood pressure', why: 'Its two numbers don’t have the same unit' },
+    ]);
+  });
+  it('keeps “more than” and “less than”', () =>
+    expect(
+      said(
+        bp('a', '2026-02-01', { unit: 'mmHg', comparator: '>' }, { unit: 'mmHg', comparator: '<' }),
+      )[0],
+    ).toBe('Blood pressure was more than 16 over less than 10 on February 1, 2026.'));
+  it('doesn’t say up or down across units', () =>
+    expect(
+      said(bp('a', '2026-01-01', { unit: 'mmHg' }), bp('b', '2026-02-01', { unit: 'kPa' }))[0],
+    ).toBe(
+      'Blood pressure was 16 over 10 kPa on February 1, 2026, after 16 over 10 mmHg on January 1, 2026.',
+    ));
+});
+
+describe('saying how much was searched', () => {
+  const searched = (...more: Resource[]) =>
+    sentence(
+      build([report('b', 'Aspirin', '81 mg once a day', '2026-02-01'), ...more], ['a1c']),
+      'a1c',
+    ).searched;
+  const note = { resourceType: 'DocumentReference', id: 'n', status: 'current', subject };
+  it('says all when every record could be used', () =>
+    expect(searched()).toContain('Looked through the 1 record from this clinic.'));
+  it('counts only what it could use, and says notes weren’t searched', () => {
+    expect(searched(note)).toContain(
+      'Looked through 1 of 2 records from this clinic. Notes weren’t searched.',
+    );
+    expect(searched({ ...note, resourceType: 'Immunization' })).not.toContain('Notes');
+  });
+});

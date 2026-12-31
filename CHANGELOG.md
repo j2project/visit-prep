@@ -8,6 +8,9 @@ Notable changes to Visit Prep. The format follows [Keep a Changelog](https://kee
 
 - A medicine report that doesn’t say who it came from is now labeled “Source not stated”. It was shown as what the patient reports.
 
+- A blood pressure is shown in the unit its record gives, and “more than” or “less than” is kept. It was always written as mmHg.
+- “Looked through” counts only the records that could be used, and says when notes weren’t searched.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added
