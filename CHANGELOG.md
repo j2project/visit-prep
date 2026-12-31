@@ -2,6 +2,33 @@
 
 Notable changes to Visit Prep. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-30
+
+### Added
+
+- A contributing guide, a security policy and a pull request template.
+
+### Changed
+
+- The shared parts are version 1.2.0 of the library. A double-click on Undo takes back one change, a message that needs an answer stays, and the second half of a double-click presses nothing new.
+- Prettier formats every file, the lint rules use type information, and GitHub measures how much of the rules the unit tests run.
+
+### Fixed
+
+- Three blood pressures on one day were described as two.
+- A number inside a name was cut off, so vitamin B12 and vitamin B6 became one medicine that disagreed with itself.
+- “500mg” and “500 mg” were reported as two different doses.
+- “No known allergies” without a code was listed as an allergy.
+- “No known drug allergies” beside a food allergy was reported as a contradiction. If the record doesn’t say what kind of allergy it is, the summary still asks.
+- The list of unused records gave the wrong reason for an older patient report or allergy record.
+- Without a clipboard in the browser, Copy note did nothing and didn’t say so.
+- Typing “142/88” or “75mcg” was pointed out as if it weren’t in the record.
+- If a screen breaks, a message and a button appear instead of an empty page.
+
+### Known limits
+
+- Two records of different types with the same ID aren’t told apart.
+
 ## [1.1.0] - 2026-12-28
 
 ### Added

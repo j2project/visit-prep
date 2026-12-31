@@ -4,7 +4,7 @@
 
 Four patients, four short summaries. Every fact opens the health record behind it, and only what the clinician checks goes in the note.
 
-**[Try it](https://j2project.github.io/visit-prep/)** · [Technical specification](docs/technical-specification.md) · [Design decisions](docs/design-decisions.md) · [Release notes](docs/releases/1.1.0.md)
+**[Try it](https://j2project.github.io/visit-prep/)** · [Technical specification](docs/technical-specification.md) · [Design decisions](docs/design-decisions.md) · [Release notes](docs/releases/1.2.0.md)
 
 ![A summary with two records that disagree, beside the record that is open](docs/images/records-disagree.png)
 
@@ -49,7 +49,7 @@ npm install
 npm run dev
 ```
 
-`npm run check` runs everything: types, lint, unit tests, the build and the browser tests. The browser tests look for WCAG 2.2 AA problems in light and dark, and they check the layout at five widths from 320 to 1440 px. They use the Chrome on your computer.
+`npm run check` runs everything: formatting, types, lint, unit tests, the build and the browser tests. The browser tests look for WCAG 2.2 AA problems in light and dark, and they check the layout at five widths from 320 to 1440 px. They use the Chrome on your computer.
 
 ## Limits
 
