@@ -9,6 +9,15 @@ export default defineConfig({
   workers: 4,
   timeout: 15_000,
   reporter: [['list']],
-  use: { baseURL: `http://localhost:${port}`, actionTimeout: 5_000, reducedMotion: 'reduce', ...(process.env.CI ? {} : { channel: 'chrome' as const }) },
-  webServer: { command: `npx vite preview --port ${port} --strictPort`, url: `http://localhost:${port}`, reuseExistingServer: !process.env.CI },
+  use: {
+    baseURL: `http://localhost:${port}`,
+    actionTimeout: 5_000,
+    reducedMotion: 'reduce',
+    ...(process.env.CI ? {} : { channel: 'chrome' as const }),
+  },
+  webServer: {
+    command: `npx vite preview --port ${port} --strictPort`,
+    url: `http://localhost:${port}`,
+    reuseExistingServer: !process.env.CI,
+  },
 });
