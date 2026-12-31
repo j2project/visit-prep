@@ -229,7 +229,7 @@ describe('results', () => {
   it('says when a test wasn’t found', () =>
     expect(sentence(without('marisol', 'marisol-kidney'), 'kidney')).toMatchObject({
       kind: 'missing',
-      searched: expect.stringContaining('all 6 records'),
+      searched: expect.stringContaining('all 6 records') as unknown,
     }));
   it('never makes a date more exact than the record', () =>
     expect(['2026', '2026-10', '2026-10-03T23:30:00-08:00', undefined].map(day)).toEqual([
@@ -396,9 +396,9 @@ describe('a result that is too old to answer the question', () => {
       ),
     ).toBe(false));
   it('isn’t said twice when there was never a test', () =>
-    expect(without('lena', 'lena-tsh').sentences.filter((x) => /TSH/.test(x.text))).toHaveLength(
-      1,
-    ));
+    expect(
+      without('lena', 'lena-tsh').sentences.filter((x) => x.text.includes('TSH')),
+    ).toHaveLength(1));
 });
 
 describe('allergies', () => {
@@ -460,7 +460,7 @@ describe('checking', () => {
     const almost = takeBack(all('amir', amir), 'amir', 'bp');
     expect(markReady(almost, 'amir', amir)).toBe(almost);
     expect(left(amir, answersOf(almost, 'amir')).map((x) => x.id)).toEqual(['bp']);
-    expect(markReady(all('amir', amir), 'amir', amir).ready['amir']).toBe(true);
+    expect(markReady(all('amir', amir), 'amir', amir).ready.amir).toBe(true);
   });
   it('is no longer ready once an answer changes', () => {
     const ready = markReady(all('amir', amir), 'amir', amir);
@@ -469,10 +469,10 @@ describe('checking', () => {
         is: 'out',
         why: 'Not needed for this visit',
         note: '',
-      }).ready['amir'],
+      }).ready.amir,
     ).toBe(false);
-    expect(takeBack(ready, 'amir', 'bp').ready['amir']).toBe(false);
-    expect(reopen(ready, 'amir').ready['amir']).toBe(false);
+    expect(takeBack(ready, 'amir', 'bp').ready.amir).toBe(false);
+    expect(reopen(ready, 'amir').ready.amir).toBe(false);
   });
   it('keeps each patient’s answers apart', () =>
     expect(answersOf(all('amir', amir), 'lena')).toEqual({}));
@@ -480,9 +480,8 @@ describe('checking', () => {
     const bp = sentence(marisol, 'bp');
     expect(answer(EMPTY, 'marisol', bp, { is: 'reworded', text: '  ' })).toBe(EMPTY);
     expect(
-      answersOf(answer(EMPTY, 'marisol', bp, { is: 'reworded', text: ` ${bp.text} ` }), 'marisol')[
-        'bp'
-      ],
+      answersOf(answer(EMPTY, 'marisol', bp, { is: 'reworded', text: ` ${bp.text} ` }), 'marisol')
+        .bp,
     ).toEqual({ is: 'kept' });
   });
   it('asks what is wrong with a record, and only when there is one', () => {
