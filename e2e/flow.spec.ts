@@ -7,7 +7,10 @@ const button = (page: Page, name: string | RegExp) => page.getByRole('button', {
 const openNote = (page: Page) => page.getByRole('tab', { name: /Your note/ }).click();
 const desktop = { width: 1440, height: 900 };
 
-test('only checked sentences reach the note, and each kind has its place', async ({ page, context }) => {
+test('only checked sentences reach the note, and each kind has its place', async ({
+  page,
+  context,
+}) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.setViewportSize(desktop);
   await page.goto('/#/visit/marisol');
@@ -16,7 +19,9 @@ test('only checked sentences reach the note, and each kind has its place', async
   await button(page, /^Leave out: Blood pressure/).click();
   await page.getByRole('radio', { name: /The record is wrong/ }).check();
   await button(page, 'Leave it out').click();
-  await expect(page.getByText('Say what’s wrong, so someone can correct the record.')).toBeVisible();
+  await expect(
+    page.getByText('Say what’s wrong, so someone can correct the record.'),
+  ).toBeVisible();
   await page.getByLabel('What’s wrong with it?').fill('The cuff was too small');
   await button(page, 'Leave it out').click();
   await expect(page.getByText('Your note: The cuff was too small')).toBeVisible();
@@ -55,7 +60,8 @@ test('rewording says whose words they are, and points at a slip in a dose', asyn
   await reword(page, /^Reword: The order/, '');
   await button(page, 'Save my wording').click();
   await expect(page.getByText('Write something first')).toBeVisible();
-  const field = page.getByLabel('Your wording'), slip = page.getByText(/Not in the records behind this sentence/);
+  const field = page.getByLabel('Your wording'),
+    slip = page.getByText(/Not in the records behind this sentence/);
   await field.fill('Takes metformin 1,000 mcg twice a day.');
   await expect(slip).toContainText('1,000 mcg');
   await field.fill('Takes metformin 1,000 mg twice a day, confirmed by phone.');
@@ -100,7 +106,10 @@ test('the whole morning ends with a recap, and starting again can be undone', as
   test.setTimeout(30_000);
   await page.goto('/');
   await page.getByRole('link', { name: /Walter B/ }).click();
-  for (const next of [/Marisol/, /Lena/, /Amir/]) { await finish(page); await page.getByRole('link', { name: next }).click(); }
+  for (const next of [/Marisol/, /Lena/, /Amir/]) {
+    await finish(page);
+    await page.getByRole('link', { name: next }).click();
+  }
   await finish(page);
   await page.getByRole('link', { name: 'See the whole morning' }).click();
   await expect(page.getByRole('heading', { name: 'The morning is ready' })).toBeVisible();
