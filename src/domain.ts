@@ -46,10 +46,11 @@ export interface Summary {
 interface Quantity {
   value?: number;
   unit?: string;
+  code?: string;
   comparator?: string;
 }
 interface Coded {
-  coding?: readonly { code?: string; display?: string }[];
+  coding?: readonly { system?: string; code?: string; display?: string }[];
   text?: string;
 }
 interface Ref {
@@ -165,8 +166,13 @@ export function day(iso: string | undefined): string {
 /** "On November 3, 2026" but "in November 2026". */
 const on = (iso: string | undefined) =>
   /^\d{4}(-\d{2})?$/.test(iso ?? '') ? `in ${day(iso)}` : `on ${day(iso)}`;
-const has = (c: Coded | undefined, codes: readonly string[]) =>
-  Boolean(c?.coding?.some((x) => x.code !== undefined && codes.includes(x.code)));
+const LOINC = 'http://loinc.org',
+  SNOMED = 'http://snomed.info/sct';
+/** A code means something only with the list it comes from. A clinic's own list can use the same numbers. */
+const has = (c: Coded | undefined, codes: readonly string[], system = LOINC) =>
+  Boolean(
+    c?.coding?.some((x) => x.system === system && x.code !== undefined && codes.includes(x.code)),
+  );
 const nameOf = (c: Coded | undefined) => (c?.text ?? c?.coding?.[0]?.display ?? '').trim();
 const newest = <T>(all: readonly T[], at: (x: T) => string | undefined) =>
   [...all].sort((a, b) => (at(b) ?? '').localeCompare(at(a) ?? ''));
@@ -178,8 +184,13 @@ const SIGN: Readonly<Record<string, string>> = {
   '>': 'over ',
   '>=': 'at least ',
 };
-const amount = (q: Quantity, unit = true) =>
-  `${q.comparator ? (SIGN[q.comparator] ?? `${q.comparator} `) : ''}${q.value}${unit && q.unit ? `${q.unit === '%' ? '' : ' '}${q.unit}` : ''}`;
+const unitOf = (q: Quantity) => (q.unit ?? q.code ?? '').trim();
+/** A unit can be left out of a sentence where everyone knows it. A missing one is always said. */
+const amount = (q: Quantity, unit = true) => {
+  const u = unitOf(q);
+  const behind = !u ? ' (unit not recorded)' : unit ? `${u === '%' ? '' : ' '}${u}` : '';
+  return `${q.comparator ? (SIGN[q.comparator] ?? `${q.comparator} `) : ''}${q.value}${behind}`;
+};
 const titleOf = (r: Resource) =>
   nameOf((r as Observation).code) ||
   ({
@@ -191,15 +202,40 @@ const titleOf = (r: Resource) =>
 const list = (items: readonly string[]) =>
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
+/** “Over” already stands between the two numbers, so a sign can’t use it. */
+const PRESSURE_SIGN: Readonly<Record<string, string>> = {
+  ...SIGN,
+  '>': 'more than ',
+  '<': 'less than ',
+};
+/** The record's own unit. The ways of writing millimeters of mercury become one. */
+function pressureUnit(q: Quantity) {
+  const unit = unitOf(q);
+  return /^mm ?(\[hg\]|hg)$/i.test(unit) ? 'mmHg' : unit;
+}
 /** The top and bottom numbers are found by code, because records don't promise an order. */
 function pressure(o: Observation) {
-  const part = (code: string) =>
-    o.component?.find((c) => has(c.code, [code]))?.valueQuantity?.value;
-  const top = part(SYSTOLIC),
-    bottom = part(DIASTOLIC);
-  return top === undefined || bottom === undefined
-    ? null
-    : { top, bottom, show: `${top} over ${bottom}` };
+  const part = (code: string) => o.component?.find((c) => has(c.code, [code]))?.valueQuantity;
+  const high = part(SYSTOLIC),
+    low = part(DIASTOLIC),
+    top = high?.value,
+    bottom = low?.value;
+  if (!high || !low || top === undefined || bottom === undefined) return null;
+  const number = (q: Quantity) =>
+    `${q.comparator ? (PRESSURE_SIGN[q.comparator] ?? `${q.comparator} `) : ''}${q.value}`;
+  const unit = pressureUnit(high),
+    numbers = `${number(high)} over ${number(low)}`,
+    label = unit ? ` ${unit}` : ' (unit not recorded)';
+  return {
+    top,
+    bottom,
+    unit,
+    mixed: unit !== pressureUnit(low),
+    exact: !high.comparator && !low.comparator,
+    // In a sentence the usual unit goes without saying. Any other one, or none, is said.
+    show: unit === 'mmHg' ? numbers : `${numbers}${label}`,
+    full: `${numbers}${label}`,
+  };
 }
 /** The same medicine can be written with its strength or form behind the name. A number inside a word belongs to it: B12 isn’t B6. */
 const medicineName = (m: Medicine) =>
@@ -248,6 +284,8 @@ function unusable(r: Resource, patient: string): string | null {
         return 'The result was never finished';
       if (has(o.code, TESTS.bp.codes) ? !pressure(o) : o.valueQuantity?.value === undefined)
         return 'It has no value to read';
+      if (has(o.code, TESTS.bp.codes) && pressure(o)?.mixed)
+        return 'Its two numbers don’t have the same unit';
       return o.effectiveDateTime ? null : 'It has no date';
     }
     case 'MedicationRequest': {
@@ -263,17 +301,21 @@ function unusable(r: Resource, patient: string): string | null {
         ? null
         : 'It isn’t a finished order';
     }
-    case 'MedicationStatement':
+    case 'MedicationStatement': {
       if (!medicineName(r)) return 'It doesn’t name the medicine';
+      const from = (r as Medicine).informationSource?.reference ?? '';
+      if (/(^|\/)Patient\//.test(from) && from !== patient && !from.endsWith(`/${patient}`))
+        return 'It names a different patient as its source';
       return status === 'active' || status === 'stopped' || status === 'not-taken'
         ? null
         : 'It doesn’t say whether the patient takes it now';
+    }
     case 'AllergyIntolerance': {
       const a = r as Allergy,
         clinical = statusOf(a.clinicalStatus);
       if (statusOf(a.verificationStatus) === 'refuted') return 'The clinic ruled this out';
       if (clinical === 'inactive' || clinical === 'resolved') return `It’s marked as ${clinical}`;
-      return nameOf(a.code) || has(a.code, Object.keys(NONE_KNOWN))
+      return nameOf(a.code) || has(a.code, Object.keys(NONE_KNOWN), SNOMED)
         ? null
         : 'It doesn’t say what the allergy is';
     }
@@ -299,7 +341,7 @@ function aboutTest(t: Test, observations: readonly Observation[], searched: stri
   const source = (o: Observation, more = ''): Source => ({
     id: o.id,
     title: T.title,
-    detail: `${show(o)}${t === 'bp' ? ' mmHg, measured' : ','} ${day(o.effectiveDateTime)}${more}`,
+    detail: `${t === 'bp' ? `${pressure(o)?.full ?? ''}, measured` : `${show(o)},`} ${day(o.effectiveDateTime)}${more}`,
   });
 
   // A newer result that isn't final is news. It must not hide behind the older one, or behind "not found".
@@ -334,15 +376,24 @@ function aboutTest(t: Test, observations: readonly Observation[], searched: stri
     // "Up" and "down" are only said when both numbers moved that way, or one did and the other stayed.
     const a = Math.sign(now.top - was.top),
       b = Math.sign(now.bottom - was.bottom);
-    const move =
-      a + b > 0 ? 'up from' : a + b < 0 ? 'down from' : a === 0 ? 'the same as' : 'after';
+    // Numbers in different units, or known only as “more than”, can’t be said to have gone up or down.
+    const comparable = now.unit === was.unit && now.exact && was.exact;
+    const move = !comparable
+      ? 'after'
+      : a + b > 0
+        ? 'up from'
+        : a + b < 0
+          ? 'down from'
+          : a === 0
+            ? 'the same as'
+            : 'after';
     out.push({
       id: t,
       about: T.title,
       kind: 'fact',
       text: sameDay
         ? `Blood pressure was measured ${today.length === 2 ? 'twice' : `${today.length} times`} ${on(last.effectiveDateTime)}: ${list(today.map((o) => show(o)))}.`
-        : `${T.say} was ${now.show} ${on(last.effectiveDateTime)}, ${move} ${was.show} ${on(before.effectiveDateTime)}.`,
+        : `${T.say} was ${now.show} ${on(last.effectiveDateTime)}, ${move} ${now.unit === was.unit ? was.show : was.full} ${on(before.effectiveDateTime)}.`,
       sources: [
         source(last),
         source(before),
@@ -356,7 +407,10 @@ function aboutTest(t: Test, observations: readonly Observation[], searched: stri
     low = last.referenceRange?.[0]?.low?.value,
     high = last.referenceRange?.[0]?.high?.value;
   const range =
-    now || comparator || (low === undefined && high === undefined)
+    now ||
+    comparator ||
+    !unitOf(last.valueQuantity ?? {}) ||
+    (low === undefined && high === undefined)
       ? ''
       : `, ${high !== undefined && value > high ? 'above' : low !== undefined && value < low ? 'below' : 'inside'} the lab’s range of ${low === undefined ? `up to ${high}` : high === undefined ? `${low} or more` : `${low} to ${high}`}`;
   out.push({
@@ -555,7 +609,7 @@ function aboutMedicine(
 
 function aboutAllergies(all: readonly Allergy[], searched: string, unread: boolean): Sentence[] {
   const saysNone = (a: Allergy) => {
-    const code = Object.keys(NONE_KNOWN).find((c) => has(a.code, [c]));
+    const code = Object.keys(NONE_KNOWN).find((c) => has(a.code, [c], SNOMED));
     if (code) return NONE_KNOWN[code];
     const [written, drug, d] = NONE_WRITTEN.exec(nameOf(a.code)) ?? [];
     return written && (drug || d ? DRUGS_ONLY : 'no known allergies');
@@ -632,6 +686,8 @@ function aboutAllergies(all: readonly Allergy[], searched: string, unread: boole
   ];
 }
 
+const NOTES: readonly string[] = ['DocumentReference', 'Composition', 'ClinicalImpression'];
+
 export function buildSummary(
   all: readonly Resource[],
   lookFor: readonly Test[],
@@ -640,7 +696,11 @@ export function buildSummary(
   const good = all.filter((r) => !unusable(r, patient));
   const of = <T extends Resource>(...types: string[]) =>
     good.filter((r) => types.includes(r.resourceType)) as T[];
-  const searched = `Looked through ${all.length === 1 ? 'the 1 record' : `all ${all.length} records`} from this clinic. Another clinic may have one.`;
+  // Only what the rules can use was searched. Notes are text, and nothing here reads them.
+  const whole = all.length === 1 ? 'the 1 record' : `all ${all.length} records`,
+    part = `${good.length} of ${all.length} records`,
+    notes = all.some((r) => NOTES.includes(r.resourceType)) ? ' Notes weren’t searched.' : '';
+  const searched = `Looked through ${good.length === all.length ? whole : part} from this clinic.${notes} Another clinic may have one.`;
   const byCode = `${searched} Tests are found by their code, so one filed under a code this tool doesn’t know won’t show up.`;
   const observations = of<Observation>('Observation'),
     medicines = of<Medicine>('MedicationRequest', 'MedicationStatement');
