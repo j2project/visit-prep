@@ -17,6 +17,7 @@ import {
   Tabs,
   TextField,
   WorkSteps,
+  copyText,
   useAnnounce,
   useKeepFocus,
   useNotify,
@@ -96,10 +97,15 @@ function NoteView({ visit, parts }: { visit: VisitData; parts: NoteParts }) {
   const empty = linesOf(parts) === 0,
     unfinished = parts.unchecked.length > 0;
   const copy = () => {
-    navigator.clipboard.writeText(noteText(visit, DATE, parts)).then(
-      () =>
-        notify(
-          unfinished
+    void copyText(noteText(visit, DATE, parts)).then((copied) =>
+      notify(
+        !copied
+          ? {
+              tone: 'stopped',
+              stay: true,
+              text: 'Your browser blocked the copy. Select the note and copy it by hand.',
+            }
+          : unfinished
             ? {
                 tone: 'check',
                 icon: 'copy',
@@ -110,13 +116,7 @@ function NoteView({ visit, parts }: { visit: VisitData; parts: NoteParts }) {
                 icon: 'copy',
                 text: 'Copied, with the patient and visit at the top.',
               },
-        ),
-      () =>
-        notify({
-          tone: 'stopped',
-          stay: true,
-          text: 'Your browser blocked the copy. Select the note and copy it by hand.',
-        }),
+      ),
     );
   };
   return (

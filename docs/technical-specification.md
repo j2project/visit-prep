@@ -1,6 +1,6 @@
 # Technical specification: Visit Prep
 
-Version 1.1.0. A prototype on made-up data. Not for clinical use.
+Version 1.2.0. A prototype on made-up data. Not for clinical use.
 
 ## 1. Purpose and scope
 
@@ -23,16 +23,18 @@ Show a summary that a clinician can check sentence by sentence before a visit, w
 | V7 | Say when a newer result isn’t final yet | Unit test |
 | V8 | Say “prescribed”, never “takes”, when only the order is known | Unit test |
 | V9 | Point out a test that was done before the dose changed | Unit and browser tests |
-| V10 | Tell “no known allergies” apart from “never written down” | Unit test |
+| V10 | Tell “no known allergies” apart from “never written down”, with a code or without | Unit test |
 | V11 | Take “above” and “below” only from the lab’s own range | Unit test |
 | V12 | Put only checked sentences in the note | Unit and browser tests |
-| V13 | Point out amounts, units, dates and frequencies that no record contains | Unit and browser tests |
+| V13 | Point out amounts, units, dates and frequencies that no record contains, and accept the same amount written another way | Unit and browser tests |
 | V14 | Keep the clinician’s words apart from the record’s | Unit and browser tests |
 | V15 | Ask what is wrong when a record is called wrong | Unit and browser tests |
 | V16 | Mark an unfinished note as unfinished, in its first lines | Unit and browser tests |
 | V17 | Refuse “ready” while a sentence is unchecked, and take it back when an answer changes | Unit and browser tests |
-| V18 | Meet WCAG 2.2 AA in automated checks, light and dark, from 320 to 1440 px | Browser tests with axe |
+| V18 | Meet WCAG 2.2 AA in automated checks, light and dark, on a phone and a laptop, and fit 320 to 1440 px | Browser tests with axe |
 | V19 | Fill in a visit’s point in the drawing when its summary is ready, and empty it when the morning starts again | Browser test |
+| V20 | Show every blood pressure of the day, when there is more than one | Unit test |
+| V21 | Say so when nothing was copied | Browser test |
 
 ## 3. How it’s built
 
