@@ -16,6 +16,8 @@ Notable changes to Visit Prep. The format follows [Keep a Changelog](https://kee
 - A code counts only with its code system, so a clinic’s own code can’t pass for a standard one.
 - A result is no longer compared with a lab range written in a different unit. The sentence says which unit the range is in.
 
+- An allergy’s status is read only from its standard code list. One written another way no longer hides or changes the allergy, and the sentence says it couldn’t be read.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added

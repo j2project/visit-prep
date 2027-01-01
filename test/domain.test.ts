@@ -443,7 +443,7 @@ describe('allergies', () => {
   });
   it('says when nobody confirmed it', () =>
     expect(
-      text(allergy('a', 'Penicillin', { verificationStatus: coded('unconfirmed') }))[0],
+      text(allergy('a', 'Penicillin', { verificationStatus: checkedAs('unconfirmed') }))[0],
     ).toMatch(/^Unconfirmed allergy on file/));
   it('tells “none known” apart from “never written down”', () => {
     expect(sentence(marisol, 'allergy')).toMatchObject({
@@ -464,7 +464,7 @@ describe('allergies', () => {
       )[0],
     ).toMatchObject({ kind: 'conflict', ask: 'Ask about allergies, and correct the chart.' }));
   it('doesn’t say “not found” about a record it couldn’t use', () =>
-    expect(text(allergy('a', 'Penicillin', { verificationStatus: coded('refuted') }))).toEqual([
+    expect(text(allergy('a', 'Penicillin', { verificationStatus: checkedAs('refuted') }))).toEqual([
       'The chart has an allergy record, but this summary can’t use it.',
     ]));
 });
@@ -761,4 +761,51 @@ describe('a lab range written in another unit', () => {
     expect(read(value, { value: 3.5, code: 'mmol/L' }).text).toContain('inside the lab’s range');
     expect(read(value, { value: 5 }).text).toContain('below the lab’s range');
   });
+});
+
+const HL7 = 'http://terminology.hl7.org/CodeSystem/allergyintolerance';
+function checkedAs(code: string, system = `${HL7}-verification`) {
+  return { coding: [{ system, code }] };
+}
+
+describe('an allergy status from a clinic’s own list', () => {
+  const own = 'http://clinic.example/codes',
+    unread = 'Its status is recorded in a way this tool can’t read.';
+  const said = (more: object) => build([allergy('a', 'Penicillin', more)]);
+  it('neither hides the allergy nor counts as checked, and says so', () => {
+    for (const more of [
+      { verificationStatus: checkedAs('refuted', own) },
+      { verificationStatus: checkedAs('entered-in-error', own) },
+      { clinicalStatus: checkedAs('inactive', own) },
+    ]) {
+      const s = said(more);
+      expect(sentence(s, 'allergy-a').text).toContain('Allergy on file: penicillin');
+      expect(sentence(s, 'allergy-a').text).toContain(unread);
+    }
+  });
+  it('is read when the standard code stands beside the clinic’s own', () => {
+    const both = {
+      coding: [
+        { system: own, code: '9' },
+        { system: `${HL7}-verification`, code: 'refuted' },
+      ],
+    };
+    expect(said({ verificationStatus: both }).unused[0]?.why).toBe('The clinic ruled this out');
+  });
+  it('says nothing extra when the status is standard or absent', () => {
+    for (const more of [{}, { clinicalStatus: checkedAs('active', `${HL7}-clinical`) }])
+      expect(sentence(said(more), 'allergy-a').text).not.toContain(unread);
+  });
+  it('says so beside “no known allergies” too', () =>
+    expect(
+      sentence(
+        build([
+          allergy('a', '', {
+            code: coded('716186003'),
+            verificationStatus: checkedAs('refuted', own),
+          }),
+        ]),
+        'allergy',
+      ).text,
+    ).toContain(unread));
 });
