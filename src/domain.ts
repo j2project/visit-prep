@@ -176,7 +176,17 @@ const has = (c: Coded | undefined, codes: readonly string[], system = LOINC) =>
 const nameOf = (c: Coded | undefined) => (c?.text ?? c?.coding?.[0]?.display ?? '').trim();
 const newest = <T>(all: readonly T[], at: (x: T) => string | undefined) =>
   [...all].sort((a, b) => (at(b) ?? '').localeCompare(at(a) ?? ''));
-const statusOf = (c: Coded | undefined) => c?.coding?.[0]?.code;
+/** An allergy’s status is read only from the standard list for it, wherever that stands among the codes. */
+const statusOf = (c: Coded | undefined, list: 'clinical' | 'verification') =>
+  c?.coding?.find(
+    (x) => x.system === `http://terminology.hl7.org/CodeSystem/allergyintolerance-${list}`,
+  )?.code;
+/** A status that is there and can't be read is said, so a person looks. It never hides a record. */
+const statusNote = (a: Allergy) =>
+  (a.clinicalStatus && statusOf(a.clinicalStatus, 'clinical') === undefined) ||
+  (a.verificationStatus && statusOf(a.verificationStatus, 'verification') === undefined)
+    ? ' Its status is recorded in a way this tool can’t read.'
+    : '';
 /** "Under 0.01" and "0.01" are different results. Leaving the sign out would change what the lab said. */
 const SIGN: Readonly<Record<string, string>> = {
   '<': 'under ',
@@ -267,7 +277,7 @@ function unusable(r: Resource, patient: string): string | null {
   if (who !== patient) return 'It isn’t filed under this patient';
   if (
     status === 'entered-in-error' ||
-    statusOf((r as Allergy).verificationStatus) === 'entered-in-error'
+    statusOf((r as Allergy).verificationStatus, 'verification') === 'entered-in-error'
   )
     return 'The clinic marked it as a mistake';
   switch (r.resourceType) {
@@ -312,8 +322,9 @@ function unusable(r: Resource, patient: string): string | null {
     }
     case 'AllergyIntolerance': {
       const a = r as Allergy,
-        clinical = statusOf(a.clinicalStatus);
-      if (statusOf(a.verificationStatus) === 'refuted') return 'The clinic ruled this out';
+        clinical = statusOf(a.clinicalStatus, 'clinical');
+      if (statusOf(a.verificationStatus, 'verification') === 'refuted')
+        return 'The clinic ruled this out';
       if (clinical === 'inactive' || clinical === 'resolved') return `It’s marked as ${clinical}`;
       return nameOf(a.code) || has(a.code, Object.keys(NONE_KNOWN), SNOMED)
         ? null
@@ -625,9 +636,9 @@ function aboutAllergies(all: readonly Allergy[], searched: string, unread: boole
     const reactions = (a.reaction ?? [])
       .flatMap((r) => (r.manifestation ?? []).map((m) => nameOf(m).toLowerCase()))
       .filter(Boolean);
-    const sure = statusOf(a.verificationStatus),
+    const sure = statusOf(a.verificationStatus, 'verification'),
       unsure = sure === 'unconfirmed' || sure === 'presumed';
-    return `${unsure ? 'Unconfirmed allergy' : 'Allergy'} on file: ${nameOf(a.code).toLowerCase()}, ${reactions.length ? `with ${list(reactions)}` : 'with no reaction written down'}${a.criticality === 'high' ? ', marked high risk' : ''}. Recorded ${day(a.recordedDate)}.`;
+    return `${unsure ? 'Unconfirmed allergy' : 'Allergy'} on file: ${nameOf(a.code).toLowerCase()}, ${reactions.length ? `with ${list(reactions)}` : 'with no reaction written down'}${a.criticality === 'high' ? ', marked high risk' : ''}. Recorded ${day(a.recordedDate)}.${statusNote(a)}`;
   };
   const source = (a: Allergy, text: string): Source => ({
     id: a.id,
@@ -635,7 +646,8 @@ function aboutAllergies(all: readonly Allergy[], searched: string, unread: boole
     detail: text,
   });
   const noneText =
-    none && `${capital(on(none.recordedDate))} the chart recorded ${saysNone(none)}.`;
+    none &&
+    `${capital(on(none.recordedDate))} the chart recorded ${saysNone(none)}.${statusNote(none)}`;
   // “No known drug allergies” says nothing about peanuts. Without a category in the record, a person has to look.
   const isDrug = (a: Allergy) =>
     !a.category?.length || a.category.some((c) => c === 'medication' || c === 'biologic');
