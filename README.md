@@ -2,6 +2,8 @@
 
 # Visit Prep
 
+[![Check and publish](https://github.com/j2project/visit-prep/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/j2project/visit-prep/actions/workflows/check.yml)
+
 Four patients, four short summaries. Every fact opens the health record behind it, and only what the clinician checks goes in the note.
 
 **[Try it](https://j2project.github.io/visit-prep/)** · [Technical specification](docs/technical-specification.md) · [Design decisions](docs/design-decisions.md) · [Release notes](docs/releases/1.2.0.md)
@@ -45,7 +47,7 @@ Every record is either behind a sentence or on a short list of records that were
 You need Node 22 or newer. There’s no account to create and no key to add.
 
 ```console
-npm install
+npm ci
 npm run dev
 ```
 
